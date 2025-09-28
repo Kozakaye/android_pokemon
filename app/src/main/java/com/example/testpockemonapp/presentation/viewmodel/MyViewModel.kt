@@ -1,7 +1,9 @@
 package com.example.testpockemonapp.presentation.viewmodel
 
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.testpockemonapp.data.model.Pokemon
 import com.example.testpockemonapp.data.model.PokemonBasic
 import com.example.testpockemonapp.domain.Repository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,7 +16,7 @@ import javax.inject.Inject
 @HiltViewModel
 class MyViewModel @Inject constructor(
     val repository: Repository
-): ViewModel() {
+) : ViewModel() {
     private val _pokemonList = MutableStateFlow<List<PokemonBasic>?>(null)
     val pokemonList = _pokemonList.asStateFlow()
 
@@ -38,4 +40,51 @@ class MyViewModel @Inject constructor(
         }
     }
 
+    private val _favorites = MutableStateFlow<Set<Int>>(emptySet())
+    val favorites = _favorites.asStateFlow()
+
+    fun toggleFavorite(pokemonId: Int) {
+        val currentFavorites = _favorites.value.toMutableSet()
+        if (currentFavorites.contains(pokemonId)) {
+            currentFavorites.remove(pokemonId)
+        } else {
+            currentFavorites.add(pokemonId)
+        }
+        _favorites.value = currentFavorites
+    }
+
+    fun isFavorite(pokemonId: Int): Boolean {
+        return _favorites.value.contains(pokemonId)
+    }
+
+    fun getFavoritesCount(): Int {
+        return _favorites.value.size
+    }
+
+    fun deletePokemon(pokemonId: Int) {
+        val currentList = _pokemonList.value?.toMutableList() ?: return
+        val index = currentList.indexOfFirst { it.getId() == pokemonId }
+        if (index != -1) {
+            currentList[index] = currentList[index].copy(isDeleted = true)
+            _pokemonList.value = currentList
+        }
+
+
+        if (isFavorite(pokemonId)) {
+            toggleFavorite(pokemonId)
+        }
+    }
+
+    suspend fun getPokemonDetails(pokemonId: String): Pokemon? {
+        return try {
+            repository.getPokemonDetails(pokemonId)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun getActivePokemonList(): List<PokemonBasic> {
+        return _pokemonList.value?.filter { !it.isDeleted } ?: emptyList()
+
+    }
 }
